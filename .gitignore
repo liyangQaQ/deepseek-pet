@@ -1,0 +1,39 @@
+# Dependencies
+node_modules
+
+# Generated output
+out
+dist
+release/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local runtime memory, never source data
+memories.json
+memories.json.tmp
+conversations.json
+conversations.json.tmp
+conversation-manifest.json
+conversation-manifest.json.tmp
+conversation-history/
+context-state.json
+memory-semantic.json
+memory-semantic.json.tmp
+context-state.json.tmp
+context-state.recovery-*.json
+
+# Logs
+.eslintcache
+*.log*
+
+# Windows / macOS generated files
+Thumbs.db
+.DS_Store
+
+# Local speech runtime stays outside source and installers
+speech-runtime/
+__pycache__/
+*.pyc

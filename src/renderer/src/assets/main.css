@@ -1,0 +1,369 @@
+@import './base.css';
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  color: #173b55;
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  -webkit-app-region: no-drag;
+}
+
+.pet-stage {
+  position: relative;
+  width: 280px;
+  height: 340px;
+  transform: scale(var(--pet-scale, 1));
+  transform-origin: top left;
+}
+
+.pet-view {
+  width: 100%;
+  height: 100%;
+}
+
+.pet-character {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 12px 12px 48px;
+}
+
+.pet-image-drag {
+  width: 100%;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  touch-action: none;
+  cursor: grab;
+}
+.pet-image-drag:active {
+  cursor: grabbing;
+}
+
+.pet-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pet-image[hidden] {
+  display: none;
+}
+
+.shortcut-row {
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.settings-panel .shortcut-row input {
+  width: min(100%, 260px);
+  height: auto;
+}
+
+.pet-actions {
+  z-index: 1;
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  gap: clamp(2px, calc(2px + (var(--pet-scale, 1) - 0.2) * 40px), 10px);
+  padding: 6px clamp(0px, calc((var(--pet-scale, 1) - 0.2) * 70px), 14px);
+  /* Preserve 40%+ controls; below that, fit the row while keeping buttons at least 24px. */
+  transform: translateX(-50%)
+    scale(
+      max(1, calc(clamp(0.75, calc(0.5 + 1.25 * var(--pet-scale, 1)), 1) / var(--pet-scale, 1)))
+    );
+  transform-origin: bottom center;
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 120ms;
+  -webkit-app-region: no-drag;
+}
+
+/* The character, gap and both buttons share one hover boundary. */
+.pet-character:hover .pet-actions,
+.pet-character[data-hovered='true'] .pet-actions,
+.pet-character[data-recording='true'] .pet-actions,
+.pet-character:focus-within .pet-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pet-actions button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border: 1px solid #bdd4e7;
+  border-radius: 50%;
+  background: #f4faff;
+  color: #285a91;
+  cursor: pointer;
+}
+
+.pet-actions button:hover,
+.pet-actions button:focus-visible {
+  background: #dcecff;
+  outline: 2px solid #497ab4;
+  outline-offset: 2px;
+}
+
+.pet-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pet-actions button[aria-pressed='true'] {
+  color: #a12737;
+  border-color: #b94757;
+  background: #ffe3e8;
+}
+
+.pet-stage[data-action-error='true'] .pet-actions button {
+  border-color: #b94757;
+}
+
+.pet-actions svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-panel {
+  position: absolute;
+  inset: 8px;
+  z-index: 10;
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid #b9d9e9;
+  border-radius: 18px;
+  background: #f1faff;
+  box-shadow: 0 4px 15px #173b5520;
+  -webkit-app-region: no-drag;
+}
+.settings-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.settings-panel .settings-brand {
+  color: #4e829f;
+  font-size: 10px;
+  letter-spacing: 1.6px;
+}
+.settings-panel h1 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.settings-panel header button {
+  padding: 5px 8px;
+  border: 1px solid #b9d9e9;
+  border-radius: 8px;
+  background: #dceff8;
+  color: #214761;
+  font-size: 11px;
+  cursor: pointer;
+}
+.settings-description {
+  margin: 10px 0;
+  font-size: 11px;
+  color: #52768c;
+}
+.settings-panel fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid #d4e7f1;
+  font-size: 13px;
+}
+.settings-row select {
+  padding: 3px;
+}
+.settings-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: #2576b4;
+}
+.settings-status {
+  min-height: 20px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #22567a;
+}
+.settings-status.is-error {
+  color: #993b39;
+}
+.settings-note {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #52768c;
+}
+.settings-content {
+  max-width: 680px;
+  margin: 24px auto 0;
+}
+.settings-group {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #d2e3ed;
+}
+.settings-content > .settings-group:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.settings-panel h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.settings-size {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  margin: 16px 0 8px;
+  font-size: 13px;
+}
+.settings-size output {
+  min-width: 48px;
+  color: #1d6398;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.settings-size input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: #397fae;
+  cursor: pointer;
+}
+.settings-size .settings-note {
+  margin: 0;
+}
+.settings-size > span:last-child {
+  text-align: right;
+}
+.settings-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: 20px;
+  padding: 14px 12px;
+  border: 1px solid #c8dfea;
+  border-radius: 10px;
+  background: #f8fcff;
+  color: #173b55;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-navigation > span:last-child {
+  color: #52768c;
+}
+.settings-privacy > .chat-action {
+  margin: 12px 8px 0 0;
+}
+.settings-confirm {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e1bcc1;
+  border-radius: 10px;
+  background: #fff8f8;
+  font-size: 12px;
+  color: #7b3943;
+}
+.settings-confirm .credential-actions {
+  margin-top: 12px;
+}
+.settings-panel :is(input:not([type='checkbox'], [type='range']), select, textarea) {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid #b6d6e8;
+  border-radius: 8px;
+  background: #fff;
+  color: #173b55;
+  font: inherit;
+  font-size: 13px;
+}
+.settings-panel :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #497ab4;
+  outline-offset: 2px;
+}
+.settings-panel button:not(:disabled):hover {
+  border-color: #85adc6;
+  background: #e5f2fb;
+}
+.settings-panel button:not(:disabled):active {
+  background: #d4e9f6;
+}
+.settings-panel :is(button, input, select, textarea):disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.settings-panel .chat-action {
+  min-height: 34px;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.settings-panel .secondary {
+  background: #f8fcff;
+}
+.settings-panel .danger {
+  border-color: #d8afb5;
+  background: #fff8f8;
+  color: #963a43;
+}
+.settings-panel .danger:not(:disabled):hover {
+  border-color: #bc8089;
+  background: #fcecef;
+}
+.settings-credentials {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #d2e3ed;
+}
+
+.pet-stage[data-animated='false'] *,
+.pet-stage[data-animated='false'] *::before,
+.pet-stage[data-animated='false'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-stage *,
+  .pet-stage *::before,
+  .pet-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
