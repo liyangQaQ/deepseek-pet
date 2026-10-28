@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { PetAPI } from './index.d'
-import type { PttEvent } from '../shared/push-to-talk'
 import type { ShortcutStatus } from '../shared/shortcuts'
 import { validatePanelState } from '../shared/chat-panel'
 
@@ -107,28 +106,8 @@ const api: PetAPI = {
       ipcRenderer.removeListener('pet:settings-changed', receive)
     }
   },
-  getPushToTalk: () => ipcRenderer.invoke('speech:ptt-status'),
-  configurePushToTalk: (config) => ipcRenderer.invoke('speech:ptt-configure', config),
-  onPushToTalk: (listener) => {
-    const receive = (_event: Electron.IpcRendererEvent, value: PttEvent): void => {
-      if (
-        value &&
-        ['press', 'release', 'cancel'].includes(value.kind) &&
-        Number.isSafeInteger(value.id)
-      )
-        listener({ kind: value.kind, id: value.id })
-    }
-    ipcRenderer.on('speech:ptt-event', receive)
-    return () => {
-      ipcRenderer.removeListener('speech:ptt-event', receive)
-    }
-  },
   transcribeLocalSpeech: (clip) => ipcRenderer.invoke('speech:local-transcribe', clip),
   cancelLocalSpeech: () => ipcRenderer.invoke('speech:local-cancel'),
-  transcribeSpeech: (clip, scenario) => ipcRenderer.invoke('speech:transcribe', clip, scenario),
-  synthesizeSpeech: (text, scenario) => ipcRenderer.invoke('speech:synthesize', text, scenario),
-  cancelSpeech: () => ipcRenderer.invoke('speech:cancel'),
-  sendSpeechDemoChat: (text) => ipcRenderer.invoke('speech:demo-chat', text),
   chatStatus: () => ipcRenderer.invoke('chat:status'),
   configureChat: (config) => ipcRenderer.invoke('chat:configure', config),
   saveChatKey: (key) => ipcRenderer.invoke('chat:save-key', key),

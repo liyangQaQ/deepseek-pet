@@ -27,7 +27,6 @@ export function useChat(setPetState: (state: PetState) => void): {
   pending: boolean
   error: string
   send: (text: string, searchQuery?: string) => Promise<boolean>
-  sendVoiceDemo: (text: string, signal: AbortSignal) => Promise<string | null>
   configure: (config: ChatConfig) => Promise<boolean>
   saveKey: (key: string) => Promise<boolean>
   removeKey: () => Promise<boolean>
@@ -168,7 +167,6 @@ export function useChat(setPetState: (state: PetState) => void): {
 
   const performSend = async (
     text: string,
-    demo: boolean,
     signal?: AbortSignal,
     searchQuery?: string
   ): Promise<ChatReply | null> => {
@@ -188,12 +186,10 @@ export function useChat(setPetState: (state: PetState) => void): {
     ])
     setSending(true)
     setError('')
-    if (!demo) setPetState('thinking')
+    setPetState('thinking')
     try {
-      const result = await (demo
-        ? window.api.sendSpeechDemoChat(text)
-        : window.api.sendChat(text, searchQuery))
-      if (!demo) await refresh()
+      const result = await window.api.sendChat(text, searchQuery)
+      await refresh()
       if (signal?.aborted) {
         setMessages((current) => current.filter((item) => item.id !== id))
         return null
@@ -203,23 +199,12 @@ export function useChat(setPetState: (state: PetState) => void): {
         setMessages((current) =>
           current.map((item) => (item.id === id ? { ...item, failed: true } : item))
         )
-        if (!demo) setPetState('confused')
+        setPetState('confused')
         return null
       }
       const reply = result.value
-      if (demo)
-        setMessages((current) => [
-          ...current,
-          {
-            id: `demo-${++sequence.current}`,
-            sessionId: activeSessionId,
-            createdAt: new Date().toISOString(),
-            role: 'assistant' as const,
-            ...reply
-          }
-        ])
-      if (!demo) setReplyId(Date.now())
-      if (!demo) setPetState('speaking')
+      setReplyId(Date.now())
+      setPetState('speaking')
       return reply
     } catch {
       if (signal?.aborted) {
@@ -230,7 +215,7 @@ export function useChat(setPetState: (state: PetState) => void): {
       setMessages((current) =>
         current.map((item) => (item.id === id ? { ...item, failed: true } : item))
       )
-      if (!demo) setPetState('confused')
+      setPetState('confused')
       return null
     } finally {
       working.current = false
@@ -293,9 +278,7 @@ export function useChat(setPetState: (state: PetState) => void): {
     sending,
     pending: pending || !historyReady,
     error,
-    send: async (text, searchQuery) =>
-      Boolean(await performSend(text, false, undefined, searchQuery)),
-    sendVoiceDemo: async (text, signal) => (await performSend(text, true, signal))?.content ?? null,
+    send: async (text, searchQuery) => Boolean(await performSend(text, undefined, searchQuery)),
     configure: (config) => change(() => window.api.configureChat(config)),
     saveKey: (key) => change(() => window.api.saveChatKey(key)),
     removeKey: () => change(() => window.api.removeChatKey()),

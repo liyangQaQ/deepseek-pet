@@ -73,10 +73,6 @@ if (checkIdle) {
     JSON.stringify({ size: 'medium', alwaysOnTop: true, animationsEnabled: false, idleMinutes: 2 })
   )
 }
-writeFileSync(
-  join(profile, 'push-to-talk.json'),
-  JSON.stringify({ enabled: false, key: 'F8', ctrl: true, alt: false, shift: true })
-)
 if (!restoring)
   writeFileSync(
     join(profile, 'chat-settings.json'),

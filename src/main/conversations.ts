@@ -12,7 +12,7 @@ import type {
 import { ConversationStorage } from './conversation-storage'
 import type { ConversationDatabase } from './conversation-storage'
 import { HISTORY_PAGE_SIZE } from '../shared/conversations'
-import { ChatError } from './deepseek'
+import { ChatError } from './errors'
 import type { SearchEvidence } from '../shared/search'
 import { isSearchEvidence, sourceUrl } from '../shared/search'
 
@@ -123,14 +123,12 @@ function validate(value: unknown): Database {
 export class Conversations {
   private data: Database | null = null
   private storage = new ConversationStorage()
-  constructor(private readonly persistent = true) {}
 
   private load(): Database {
     if (this.data) return this.data
     let data: Database
     let migrated = false
     try {
-      if (!this.persistent) throw Object.assign(new Error(), { code: 'ENOENT' })
       let archived: ConversationDatabase | null
       try {
         archived = this.storage.load()
@@ -173,7 +171,7 @@ export class Conversations {
     // A new process resumes the relationship's primary timeline. Opening the same
     // window again does not construct another service or create an empty session.
     data.activeSessionId = data.primarySessionId
-    if (this.persistent && (migrated || JSON.stringify(data) !== JSON.stringify(before)))
+    if (migrated || JSON.stringify(data) !== JSON.stringify(before))
       this.storage.save(migrated ? null : before, data)
     this.data = data
     return this.data!
@@ -185,7 +183,7 @@ export class Conversations {
   }
 
   private commit(data: Database): void {
-    if (this.persistent) this.storage.save(this.data, data)
+    this.storage.save(this.data, data)
     this.data = data
   }
 

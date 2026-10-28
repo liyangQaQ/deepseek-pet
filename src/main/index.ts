@@ -10,7 +10,6 @@ import {
   screen,
   powerMonitor
 } from 'electron'
-import { createRequire } from 'node:module'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
@@ -20,33 +19,36 @@ import { getPetWindowSize } from '../shared/pet'
 import { loadSettings, saveSettings, validateSettingsPatch } from './settings'
 import { createChatService } from './chat'
 import { createLocalSpeechService } from './speech/local'
-import { createSpeechService } from './speech/service'
-import { PushToTalk } from './speech/PushToTalk'
-import { loadPtt, savePtt } from './speech/ptt-settings'
 import { DEFAULT_PANEL_STATE, validatePanelState } from '../shared/chat-panel'
 import type { ChatPanelCommand } from '../shared/chat-panel'
-import type { PttEvent } from '../shared/push-to-talk'
 import { PetDrag } from './pet-drag'
 import { ShortcutBindings, loadShortcuts, saveShortcuts } from './shortcuts'
-import { pttAccelerator, validatePtt } from '../shared/push-to-talk'
 import type { ShortcutStatus } from '../shared/shortcuts'
 
 let tray: Tray | null = null
 let petWindow: BrowserWindow | null = null
 let quitting = false
+const debug = (message: string): void => {
+  if (is.dev) console.log(`[deepseek-pet] ${message}`)
+}
 app.on('before-quit', () => {
   quitting = true
 })
 
 function showPet(): void {
-  if (!petWindow || petWindow.isDestroyed()) return
+  if (!petWindow || petWindow.isDestroyed()) {
+    debug('showPet: no live pet window')
+    return
+  }
   if (petWindow.isMinimized()) petWindow.restore()
   petWindow.show()
   petWindow.focus()
 }
 
 function createWindow(): void {
+  debug('createWindow')
   if (petWindow && !petWindow.isDestroyed()) {
+    debug('reusing existing pet window')
     showPet()
     return
   }
@@ -76,6 +78,7 @@ function createWindow(): void {
       sandbox: true
     }
   })
+  debug(`pet window constructed (${width}x${height})`)
   petWindow = mainWindow
   const petDrag = new PetDrag(mainWindow, screen)
   mainWindow.on('blur', () => petDrag.stop())
@@ -83,6 +86,7 @@ function createWindow(): void {
   mainWindow.webContents.on('did-start-loading', () => petDrag.stop())
 
   mainWindow.on('ready-to-show', () => {
+    debug('pet window ready-to-show')
     mainWindow.show()
   })
 
@@ -100,6 +104,12 @@ function createWindow(): void {
       : pathToFileURL(join(__dirname, '../renderer/index.html')).href
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (url !== rendererURL) event.preventDefault()
+  })
+  mainWindow.webContents.on('did-fail-load', (_event, code, description, url) => {
+    console.error(`[deepseek-pet] renderer failed to load (${code}): ${description} ${url}`)
+  })
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error(`[deepseek-pet] renderer gone: ${details.reason} (${details.exitCode})`)
   })
   // Native drag regions can swallow DOM hover. Send only a boolean, never global coordinates.
   let previousHover: boolean | undefined
@@ -128,8 +138,7 @@ function createWindow(): void {
   let panelReady = false
   let panelWantsVisible = false
   let panelState = { ...DEFAULT_PANEL_STATE }
-  type PanelMessage = { command: ChatPanelCommand } | { ptt: PttEvent }
-  let pendingPanelMessages: PanelMessage[] = []
+  let pendingPanelMessages: ChatPanelCommand[] = []
   const chatURL = `${rendererURL}#chat`
   const trustedChat = (contents: Electron.WebContents | null): boolean =>
     !!chatPanel &&
@@ -185,15 +194,14 @@ function createWindow(): void {
     if (!frameMatches(event, mainWindow, rendererURL)) throw new Error('Unauthorized pet drag')
     petDrag.stop()
   })
-  const sendPanelMessage = (message: PanelMessage): void => {
+  const sendPanelMessage = (command: ChatPanelCommand): void => {
     if (!chatPanel || chatPanel.isDestroyed()) return
     if (!panelReady) {
-      // Bounded startup queue preserves a fast PTT press/release without recording twice.
-      if (pendingPanelMessages.length < 8) pendingPanelMessages.push(message)
+      // Bounded startup queue preserves a fast voice toggle before React subscribes.
+      if (pendingPanelMessages.length < 8) pendingPanelMessages.push(command)
       return
     }
-    if ('ptt' in message) chatPanel.webContents.send('speech:ptt-event', message.ptt)
-    else chatPanel.webContents.send('chat:panel-command', message.command)
+    chatPanel.webContents.send('chat:panel-command', command)
   }
   const openChatPanel = (): void => {
     panelWantsVisible = true
@@ -245,7 +253,6 @@ function createWindow(): void {
       if (panelReady) pendingPanelMessages = []
       panelReady = false
       localSpeech.cancel()
-      speech.cancel()
       panelState = { ...DEFAULT_PANEL_STATE }
       publishPanelState()
     })
@@ -266,7 +273,7 @@ function createWindow(): void {
       if (quitting) return
       event.preventDefault()
       panelWantsVisible = false
-      cancelHold()
+      cancelVoice()
       pendingPanelMessages = []
       panel.hide()
     })
@@ -338,12 +345,12 @@ function createWindow(): void {
   })
   const toggleVoiceInput = (): void => {
     if (panelState.voice === 'busy') {
-      cancelHold()
+      cancelVoice()
       return
     }
     setVoiceMode(true)
     openChatPanel()
-    sendPanelMessage({ command: 'toggle-voice' })
+    sendPanelMessage('toggle-voice')
   }
   ipcMain.handle('chat:toggle-voice', (event) => {
     checkSender(event)
@@ -453,85 +460,27 @@ function createWindow(): void {
     checkPanelSender(event)
     localSpeech.cancel()
   })
-  const speech = createSpeechService()
-  const speechDemoChat = createChatService({ mockOnly: true })
   let voiceEnabled = false
-  let voiceError = ''
-  const ptt = new PushToTalk(
-    loadPtt(),
-    globalShortcut,
-    () => createRequire(__filename)('uiohook-napi').uIOhook,
-    (event) => {
-      if (event.kind === 'press' && !voiceEnabled) return
-      if (event.kind === 'press') openChatPanel()
-      sendPanelMessage({ ptt: event })
-    },
-    savePtt
-  )
-  ptt.setListening(false)
-  // Retain legacy IPC/data compatibility without activating or reserving the retired hold shortcut.
-  ptt.configure({ ...ptt.getStatus().config, enabled: false }, false)
-  const cancelHold = (): void => {
+  const cancelVoice = (): void => {
     voiceEnabled = false
-    voiceError = ''
     pendingPanelMessages = []
-    ptt.setListening(false)
     localSpeech.cancel()
-    ptt.reset()
-    speech.cancel()
-    sendPanelMessage({ command: 'cancel-voice' })
+    sendPanelMessage('cancel-voice')
     publishShortcuts()
   }
-  powerMonitor.on('suspend', cancelHold)
-  powerMonitor.on('lock-screen', cancelHold)
+  powerMonitor.on('suspend', cancelVoice)
+  powerMonitor.on('lock-screen', cancelVoice)
   const cancelBeforeReload = (): void => {
-    cancelHold()
+    cancelVoice()
   }
   mainWindow.webContents.on('did-start-loading', cancelBeforeReload)
-  ipcMain.handle('speech:ptt-status', (event) => {
-    checkSender(event)
-    return ptt.getStatus()
-  })
-  ipcMain.handle('speech:ptt-configure', (event, config: unknown) => {
-    checkSender(event)
-    try {
-      const next = validatePtt(config)
-      if (next.enabled && Object.values(bindings.getStatus().config).includes(pttAccelerator(next)))
-        return { ...ptt.getStatus(), error: '按住说话与显示桌宠或语音模式快捷键冲突。' }
-    } catch {
-      return { ...ptt.getStatus(), error: '快捷键配置无效。' }
-    }
-    const result = ptt.configure(config)
-    voiceError = result.error
-    publishShortcuts()
-    return result
-  })
-  ipcMain.handle('speech:transcribe', (event, clip: unknown, scenario: unknown) => {
-    checkSender(event)
-    return speech.transcribe(clip, scenario)
-  })
-  ipcMain.handle('speech:synthesize', (event, text: unknown, scenario: unknown) => {
-    checkSender(event)
-    return speech.synthesize(text, scenario)
-  })
-  ipcMain.handle('speech:cancel', (event) => {
-    checkSender(event)
-    ptt.cancel()
-    speech.cancel()
-  })
-  ipcMain.handle('speech:demo-chat', (event, text: unknown) => {
-    checkSender(event)
-    return speechDemoChat.send(text)
-  })
   ipcMain.handle('chat:status', (event) => {
     checkSender(event)
     return chat.status()
   })
   ipcMain.handle('chat:configure', (event, value: unknown) => {
     checkSender(event)
-    const result = chat.configure(value)
-    if (result.ok) speechDemoChat.configure(value)
-    return result
+    return chat.configure(value)
   })
   ipcMain.handle('chat:save-key', (event, value: unknown) => {
     checkSender(event)
@@ -544,7 +493,6 @@ function createWindow(): void {
   ipcMain.handle('chat:clear', (event) => {
     checkPanelSender(event)
     const result = chat.clear()
-    if (result.ok) speechDemoChat.clear()
     if (result.ok) publishConversations()
     return result
   })
@@ -634,16 +582,11 @@ function createWindow(): void {
       },
       voiceToggle: toggleVoiceInput
     },
-    saveShortcuts,
-    () => {
-      const status = ptt.getStatus()
-      return status.config.enabled ? pttAccelerator(status.config) : undefined
-    }
+    saveShortcuts
   )
   const shortcutStatus = (): ShortcutStatus => ({
     ...bindings.getStatus(),
-    voiceEnabled,
-    voiceError
+    voiceEnabled
   })
   const updateTray = (): void => {
     const status = shortcutStatus()
@@ -668,7 +611,7 @@ function createWindow(): void {
           label: '开始 / 停止语音输入',
           click: toggleVoiceInput
         },
-        { label: '取消录音', click: cancelHold },
+        { label: '取消录音', click: cancelVoice },
         { type: 'separator' },
         { label: '退出 DeepSeekPet', click: () => app.quit() }
       ])
@@ -682,10 +625,9 @@ function createWindow(): void {
     updateTray()
   }
   const setVoiceMode = (enabled: boolean): ShortcutStatus => {
-    if (!enabled) cancelHold()
+    if (!enabled) cancelVoice()
     else {
       voiceEnabled = true
-      voiceError = ''
       publishShortcuts()
     }
     return shortcutStatus()
@@ -719,10 +661,8 @@ function createWindow(): void {
     chatPanel?.destroy()
     bindings.dispose()
     petWindow = null
-    ptt.dispose()
-    powerMonitor.removeListener('suspend', cancelHold)
-    powerMonitor.removeListener('lock-screen', cancelHold)
-    speech.cancel()
+    powerMonitor.removeListener('suspend', cancelVoice)
+    powerMonitor.removeListener('lock-screen', cancelVoice)
     ipcMain.removeListener('ping', ping)
     for (const channel of [
       'pet:begin-drag',
@@ -765,12 +705,6 @@ function createWindow(): void {
       'chat:select-conversation',
       'speech:local-transcribe',
       'speech:local-cancel',
-      'speech:transcribe',
-      'speech:synthesize',
-      'speech:cancel',
-      'speech:demo-chat',
-      'speech:ptt-status',
-      'speech:ptt-configure',
       'pet:shortcuts-status',
       'pet:shortcuts-configure',
       'speech:voice-mode'
@@ -783,6 +717,7 @@ function createWindow(): void {
 
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
+  debug(`loading renderer ${rendererURL}`)
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -793,29 +728,46 @@ function createWindow(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
+debug(`electron ${process.versions.electron}, packaged=${app.isPackaged}`)
 const hasInstanceLock = app.requestSingleInstanceLock()
-if (!hasInstanceLock) app.quit()
-else {
-  app.on('second-instance', showPet)
-  app.whenReady().then(() => {
-    // Set app user model id for windows
-    electronApp.setAppUserModelId('com.electron')
-
-    // Default open or close DevTools by F12 in development
-    // and ignore CommandOrControl + R in production.
-    // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-    app.on('browser-window-created', (_, window) => {
-      optimizer.watchWindowShortcuts(window)
-    })
-
-    createWindow()
-
-    app.on('activate', function () {
-      // On macOS it's common to re-create a window in the app when the
-      // dock icon is clicked and there are no other windows open.
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
-    })
+if (!hasInstanceLock) {
+  debug('another instance is already running; quitting this one')
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    debug('second instance requested')
+    if (!petWindow || petWindow.isDestroyed()) createWindow()
+    else showPet()
   })
+  app
+    .whenReady()
+    .then(() => {
+      debug(
+        `app ready, userData=${typeof app.getPath === 'function' ? app.getPath('userData') : 'unknown'}`
+      )
+      // Set app user model id for windows
+      electronApp.setAppUserModelId('com.electron')
+
+      // Default open or close DevTools by F12 in development
+      // and ignore CommandOrControl + R in production.
+      // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+      app.on('browser-window-created', (_, window) => {
+        optimizer.watchWindowShortcuts(window)
+      })
+
+      createWindow()
+      debug('createWindow returned')
+
+      app.on('activate', function () {
+        // On macOS it's common to re-create a window in the app when the
+        // dock icon is clicked and there are no other windows open.
+        if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      })
+    })
+    .catch((error) => {
+      console.error('[deepseek-pet] startup failed', error)
+      app.quit()
+    })
 }
 
 app.on('will-quit', () => globalShortcut.unregisterAll())

@@ -1,19 +1,20 @@
 # 当前架构
 
-源码核对：2026-10-20。执行结果仅维护在 [交接](PROJECT_HANDOFF.md)。
+源码核对：2026-10-27。执行结果仅维护在 [交接](PROJECT_HANDOFF.md)。功能分区、路径所有权和会话阅读范围见 [模块地图](MODULES.md) 与 [Agent 工作流](AGENT_WORKFLOW.md)。
 
 ## 入口与模块
 
 | 位置 | 职责 |
 | --- | --- |
 | `package.json` / `electron.vite.config.ts` | 命令与三进程构建入口 |
-| `src/main/index.ts` | 窗口、托盘、单实例、快捷键、权限、IPC 注册与清理 |
+| `src/main/index.ts` | 唯一组装点：窗口、托盘、单实例、快捷键、权限、IPC 注册与清理 |
+| `src/main/errors.ts` / `storage.ts` | 跨功能共用的域错误与 userData 原子写，不含业务逻辑 |
 | `src/preload/index.ts` / `index.d.ts` | 具名 window.api 和类型声明 |
 | `src/renderer/index.html` / `src/renderer/src/main.tsx` | CSP、React StrictMode、样式加载 |
 | `src/renderer/src/App.tsx` | 按 #chat 选择 ChatWindow，其余为桌宠 |
 | `src/shared/` | 跨进程类型、白名单与纯逻辑，不持有凭证/文件权限 |
 | `resources/` / `scripts/` | 原图、透明副本与图片处理工具 |
-| `tests/` | Node、隔离 Electron、原生输入与本地语音集成 |
+| `tests/` | Node、隔离 Electron、架构边界与本地语音集成 |
 | `build/` / `out/` / `dist/` | 打包资源、构建输出、发布输出，不手改产物代替源码 |
 
 React → Preload → main/index 来源/参数校验 → 业务服务。
@@ -26,9 +27,9 @@ React → Preload → main/index 来源/参数校验 → 业务服务。
 - 外观大小统一使用 shared/pet.ts 百分比（20–140，默认70、步长1），主进程尺寸与 App CSS 同步；低于40%时压缩按钮行间距/留白，按钮至少24 DIP，40%以上保持原布局。
 - `Appearance/usePetAppearance` 管 normal/angry/tired/sleep，保留原有三秒 happy 回复反馈。固定空闲一分钟 tired、两分钟 sleep；点击、拖动及具名 pet:interact 转发的聊天操作更新活动时间，悬停和聚焦不唤醒。旧 idleMinutes 仅保留配置兼容，不再控制图片休眠期限。
 - `WindowTitlebar` 通过具名窗口动作和 `PetDrag` 拖动。普通最大化保留管理区，全屏隐藏管理区并保留退出按钮、F11/Esc。
-- `useSpeech` 输入模式复用 `SpeechSession`，通过 `MicrophoneAudioController`/`LocalSpeechProvider` 和具名 IPC 调用 `main/speech/local.ts` 的离线 faster-whisper worker；模拟 STT/TTS/播放独立保留。见 [语音](speech.md)。
+- `useSpeech` 复用 `SpeechSession`，通过 `MicrophoneAudioController`/`LocalSpeechProvider` 和具名 IPC 调用 `main/speech/local.ts` 的离线 faster-whisper worker。识别结果只追加草稿，不自动发送、朗读或回退在线。见 [语音](speech.md)。
 
-`main/shortcuts.ts` 负责受限全局快捷键注册、冲突回滚与普通配置持久化；`shared/shortcuts.ts` 校验规范组合，Preload 只暴露具名状态/配置/语音模式接口。语音快捷键直接复用麦克风开始/停止链路；旧按住说话不再提供设置入口或自动注册，既有底层接口与数据保留兼容。操作见 [语音](speech.md)。
+`main/shortcuts.ts` 负责受限全局快捷键注册、冲突回滚与普通配置持久化；`shared/shortcuts.ts` 校验规范组合，Preload 只暴露具名状态/配置/语音模式接口。只保留“显示/隐藏桌宠”和“开始/停止语音输入”两个快捷键。操作见 [语音](speech.md)。
 
 ## 安全与生命周期
 
@@ -36,7 +37,7 @@ React → Preload → main/index 来源/参数校验 → 业务服务。
 
 配置与 Key 独立，safeStorage 加密凭证绑定 API origin，设置页只提交新 Key。角色只影响表达，不授予网络、文件或记忆写权限。
 
-隐藏保留 React 状态，真正退出释放计时器、快捷键、语音和后台任务。IPC 注册与 closed 清理清单必须同步核对。
+隐藏保留 React 状态，真正退出释放计时器、快捷键、语音和后台任务。IPC 注册与 closed 清理清单必须同步；`tests/architecture.test.mjs` 会核对 preload/main 通道集合、重复注册和孤立源码文件。
 
 `chat.memoryStatus()` 和 `chat.conversations()` 会同步整理本地记忆，具有写盘副作用；草稿上下文预览不提交整理。历史更新全量克隆/比较、记忆同步读写及预览有性能风险，先测量后局部优化，不预先拆服务或换数据库。
 
@@ -47,7 +48,7 @@ React → Preload → main/index 来源/参数校验 → 业务服务。
 | UI/窗口 | 组件、Hook、样式、index、pet-drag | pet/message-content、window 集成，拖动另做原生验收 |
 | 聊天/搜索/角色 | shared、chat、deepseek、search、设置 | chat、search/角色集成 |
 | 历史/记忆/上下文 | conversations、storage、memory、semantic-memory、context | chat、memory/context/semantic 两进程集成 |
-| 语音/快捷键 | useSpeech、MicrophoneAudioController、LocalSpeechProvider、HoldToTalk、main/speech | speech、ptt；真实设备探测单独执行 |
+| 语音/快捷键 | useSpeech、MicrophoneAudioController、LocalSpeechProvider、main/speech | speech、shortcuts；真实设备探测单独执行 |
 
 ## 图片素材维护
 

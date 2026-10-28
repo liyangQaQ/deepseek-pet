@@ -56,12 +56,7 @@ export function ChatWindow(): React.JSX.Element {
     },
     [chat.activeSessionId]
   )
-  const speech = useSpeech(
-    chat.sendVoiceDemo,
-    setState,
-    chat.sending || chat.pending,
-    appendTranscript
-  )
+  const speech = useSpeech(setState, chat.sending || chat.pending, appendTranscript)
   const preferences = usePetSettings()
   const replyId = chat.replyId
   const voice =

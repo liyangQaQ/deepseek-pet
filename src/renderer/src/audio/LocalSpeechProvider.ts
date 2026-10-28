@@ -1,13 +1,7 @@
 import { SpeechError, checkAbort } from '../../../shared/speech'
-import type {
-  SpeechProvider,
-  SpeechOptions,
-  SpeechRecording,
-  AudioClip
-} from '../../../shared/speech'
+import type { SpeechProvider, SpeechOptions, SpeechRecording } from '../../../shared/speech'
 
 export class LocalSpeechProvider implements SpeechProvider {
-  readonly id = 'faster-whisper-local'
   async transcribe(clip: SpeechRecording, { signal }: SpeechOptions): Promise<string> {
     checkAbort(signal)
     const cancel = (): void => {
@@ -22,8 +16,5 @@ export class LocalSpeechProvider implements SpeechProvider {
     } finally {
       signal.removeEventListener('abort', cancel)
     }
-  }
-  synthesize(): Promise<AudioClip> {
-    return Promise.reject(new SpeechError('UNAVAILABLE', '本地语音输入不提供朗读。'))
   }
 }

@@ -21,15 +21,7 @@ import {
 } from '../shared/personalities'
 import { FACTUALITY_RULES } from '../shared/personalities'
 import { validUsage } from '../shared/context'
-
-export class ChatError extends Error {
-  constructor(
-    public readonly code: ChatErrorCode,
-    message: string
-  ) {
-    super(message)
-  }
-}
+import { ChatError } from './errors'
 
 export function validateChatConfig(value: unknown): ChatConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {

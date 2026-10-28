@@ -23,7 +23,6 @@ extraResources:
     to: speech/worker.py
 asarUnpack:
   - resources/**
-  - node_modules/uiohook-napi/**
 win:
   executableName: deepseek-pet
 nsis:

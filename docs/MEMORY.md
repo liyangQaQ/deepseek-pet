@@ -40,7 +40,7 @@ npm test 覆盖来源、合并、迟到返回、取消/删除；构建后的 tes
 
 ## 实际存储位置与查看
 
-记忆不是项目中的 data 文件。`main/memory.ts` 的 `Memories.file()` 使用 `join(app.getPath('userData'), 'memories.json')`；database() 读取/校验，write() 通过 `main/chat-storage.ts` 的 atomicWrite() 写同目录临时文件并替换目标。save/organize/enable/remove/clear 经该写入路径保存。
+记忆不是项目中的 data 文件。`main/memory.ts` 的 `Memories.file()` 使用 `join(app.getPath('userData'), 'memories.json')`；database() 读取/校验，write() 通过 `main/storage.ts` 的 atomicWrite() 写同目录临时文件并替换目标。save/organize/enable/remove/clear 经该写入路径保存。
 
 Windows 默认位置为 `%APPDATA%/deepseek-pet/memories.json`。本次使用相同 package 应用名的隔离 Electron 探针读取默认 userData 路径，并确认实际文件存在、version=2；探针在启动业务前改用临时用户目录，没有启动日常服务或写入日常记忆。具体本机绝对路径以运行环境为准，不硬编码到源码。
 

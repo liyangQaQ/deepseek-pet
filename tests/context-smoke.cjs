@@ -22,10 +22,6 @@ if (!restoring) {
       mockMode: false
     })
   )
-  writeFileSync(
-    join(profile, 'push-to-talk.json'),
-    JSON.stringify({ enabled: false, key: 'F8', ctrl: true, alt: false, shift: true })
-  )
   const id = randomUUID(),
     at = '2026-10-01T08:00:00.000Z'
   writeFileSync(

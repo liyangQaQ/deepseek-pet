@@ -143,7 +143,7 @@ test('microphone records bounded webm and releases tracks; permission startup ca
   assert.equal(stopped, 2)
 })
 
-test('input-only session stops at the 30-second limit and transcribes once without auto-chat or TTS', async (t) => {
+test('input-only session stops at the 30-second limit and transcribes once', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { SpeechSession } = load('src/renderer/src/audio/SpeechSession.ts')
   const delivered = []
@@ -154,14 +154,12 @@ test('input-only session stops at the 30-second limit and transcribes once witho
       stops++
       return valid
     },
-    cancelRecording: () => {},
-    stopPlayback: () => {}
+    cancelRecording: () => {}
   }
-  const provider = { transcribe: async () => '中文转写', synthesize: () => assert.fail('No TTS') }
+  const provider = { transcribe: async () => '中文转写' }
   const session = new SpeechSession(
     audio,
     provider,
-    () => assert.fail('No auto-chat'),
     () => {},
     () => {},
     (text) => delivered.push(text)

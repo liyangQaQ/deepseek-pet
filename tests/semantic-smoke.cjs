@@ -27,10 +27,6 @@ if (!restoring) {
       mockMode: false
     })
   )
-  writeFileSync(
-    join(profile, 'push-to-talk.json'),
-    JSON.stringify({ enabled: false, key: 'F8', ctrl: true, shift: true, alt: false })
-  )
 }
 let analyses = 0,
   lastChat

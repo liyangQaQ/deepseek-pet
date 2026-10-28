@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atomicWrite } from './chat-storage'
+import { atomicWrite } from './storage'
 import { DEFAULT_SHORTCUTS, validateShortcuts } from '../shared/shortcuts'
 import type { ShortcutConfig } from '../shared/shortcuts'
 
@@ -30,8 +30,7 @@ export class ShortcutBindings {
       unregister: (key: string) => void
     },
     private actions: Record<Action, () => void>,
-    private save: (config: ShortcutConfig) => void,
-    private reserved: () => string | undefined
+    private save: (config: ShortcutConfig) => void
   ) {
     this.config = config
   }
@@ -54,8 +53,7 @@ export class ShortcutBindings {
     for (const action of ['petToggle', 'voiceToggle'] as const) {
       const key = config[action]
       try {
-        if (key === this.reserved() || !this.shortcuts.register(key, this.actions[action]))
-          throw new Error('conflict')
+        if (!this.shortcuts.register(key, this.actions[action])) throw new Error('conflict')
         this.owned.add(key)
       } catch {
         failures.push(`${key} 被占用或注册失败`)
@@ -68,8 +66,6 @@ export class ShortcutBindings {
     let config: ShortcutConfig
     try {
       config = validateShortcuts(value)
-      if (persist && Object.values(config).includes(this.reserved() ?? ''))
-        throw new Error('快捷键与按住说话冲突，请选择其他组合。')
     } catch (error) {
       this.error = error instanceof Error ? error.message : '快捷键配置无效。'
       return this.getStatus()

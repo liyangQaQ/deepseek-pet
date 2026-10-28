@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { atomicWrite } from './chat-storage'
+import { atomicWrite } from './storage'
 import type { Conversation, ConversationMessage } from '../shared/conversations'
 
 export interface ConversationDatabase {

@@ -1945,18 +1945,6 @@ test('mock personality previews are distinct and explicitly not model-generated'
   assert.equal(replies.size, Object.keys(personalities.PERSONALITIES).length)
 })
 
-test('voice demo chat is forced offline even when ordinary chat configuration is online', async () => {
-  fresh()
-  storage.saveChatConfig({ ...config, personalityId: 'gentle', mockMode: false })
-  platform.net.fetch = async () => {
-    throw new Error('Voice demo must never access network')
-  }
-  const demo = createChatService({ mockOnly: true })
-  const reply = await demo.send('语音识别出来的中文')
-  assert.equal(reply.ok, true)
-  assert.equal(reply.value.mock, true)
-})
-
 test('sessions persist IDs, titles, timestamps, active selection and complete history across service restart', async () => {
   const chat = fresh()
   chat.configure({ ...config, mockMode: true })

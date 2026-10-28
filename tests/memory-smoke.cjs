@@ -17,10 +17,6 @@ if (!restoring) {
     join(profile, 'chat-settings.json'),
     JSON.stringify({ baseUrl: 'https://api.deepseek.com', model: 'test-model', mockMode: false })
   )
-  writeFileSync(
-    join(profile, 'push-to-talk.json'),
-    JSON.stringify({ enabled: false, key: 'F8', ctrl: true, alt: false, shift: true })
-  )
 }
 let requests = 0
 // Explicit transport substitute. Never switch mock settings to a real network.

@@ -12,7 +12,8 @@ import { redactChatCredentials } from './chat-redaction'
 import { ContextAssembler } from './context'
 import { SemanticMemory } from './semantic-memory'
 import type { ContextStatus } from '../shared/context'
-import { ChatError, requestDeepSeek, validateChatConfig, validateChatText } from './deepseek'
+import { requestDeepSeek, validateChatConfig, validateChatText } from './deepseek'
+import { ChatError } from './errors'
 import {
   getChatStatus,
   loadChatConfig,
@@ -24,7 +25,7 @@ import {
 
 // Keep model transport and credentials unchanged; conversations own message history only.
 export function createChatService(
-  options: { mockOnly?: boolean; semanticMemory?: boolean; onMemoryChanged?: () => void } = {}
+  options: { semanticMemory?: boolean; onMemoryChanged?: () => void } = {}
 ): {
   dispose: () => void
   flushSemanticMemory: () => Promise<void>
@@ -50,14 +51,14 @@ export function createChatService(
   send: (value: unknown, searchQuery?: unknown) => Promise<ChatResult<ChatReply>>
 } {
   let config = loadChatConfig()
-  const conversations = new Conversations(!options.mockOnly)
+  const conversations = new Conversations()
   const memories = new Memories()
   const assembler = new ContextAssembler()
   let contextError: string | undefined
   let busy = false
   let organizerError: string | null = null
   const semantic =
-    options.mockOnly || options.semanticMemory === false
+    options.semanticMemory === false
       ? null
       : new SemanticMemory({
           memories,
@@ -67,7 +68,7 @@ export function createChatService(
           changed: options.onMemoryChanged
         })
   const organize = (): void => {
-    if (options.mockOnly || config.mockMode) return
+    if (config.mockMode) return
     try {
       memories.organize(conversations.memoryMessages(), readApiKey(config.baseUrl))
       organizerError = null
@@ -217,7 +218,7 @@ export function createChatService(
         guard()
         if (!memories.snapshot().enabled)
           throw new ChatError('INVALID_INPUT', '请先开启长期记忆，再请求 AI 提议。')
-        if (options.mockOnly || config.mockMode)
+        if (config.mockMode)
           throw new ChatError(
             'INVALID_INPUT',
             '模拟模式不调用模型提议记忆；可以手动添加，不会切换真实服务。'
@@ -356,7 +357,7 @@ export function createChatService(
         guard()
         let text = validateChatText(value)
         if (searchQuery !== undefined) searchQuery = validateChatText(searchQuery)
-        if (searchQuery !== undefined && (options.mockOnly || config.mockMode))
+        if (searchQuery !== undefined && config.mockMode)
           throw new ChatError(
             'SEARCH',
             '模拟模式不会访问搜索服务；请关闭本次联网搜索，或在设置中启用真实在线服务。'
@@ -378,14 +379,14 @@ export function createChatService(
           try {
             key = readApiKey(config.baseUrl)
           } catch (error) {
-            if (!(options.mockOnly || config.mockMode)) credentialFailure = error
+            if (!config.mockMode) credentialFailure = error
           }
           text = redactChatCredentials(text, key)
           if (typeof searchQuery === 'string')
             searchQuery = searchQueryFromQuestion(redactChatCredentials(searchQuery, key))
           messageId = conversations.begin(text)
           if (credentialFailure) throw credentialFailure
-          if (!(options.mockOnly || config.mockMode) && !key)
+          if (!config.mockMode && !key)
             throw new ChatError(
               'MISSING_KEY',
               '尚未配置 API Key，请到设置页面填写，或开启模拟回复测试界面。'
@@ -393,7 +394,7 @@ export function createChatService(
           const evidence =
             searchQuery !== undefined ? await searchWeb(searchQuery as string, key!) : undefined
           if (evidence) conversations.attachSearch(messageId, evidence)
-          if (options.mockOnly || config.mockMode) {
+          if (config.mockMode) {
             await new Promise((resolve) => setTimeout(resolve, 500))
             reply = {
               content: `【模拟回复，不联网 · ${config.role.name} · ${getPersonality(config.personalityId).label}】${getPersonality(config.personalityId).mockGreeting}\n收到“${text}”。这只是固定的性格示例，不是模型输出；不模拟自定义指令或回答长度效果。`,

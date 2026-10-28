@@ -19,10 +19,6 @@ writeFileSync(
   JSON.stringify({ baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', mockMode: true })
 )
 writeFileSync(
-  join(profile, 'push-to-talk.json'),
-  JSON.stringify({ enabled: false, key: 'F8', ctrl: true, shift: true, alt: false })
-)
-writeFileSync(
   join(profile, 'shortcuts.json'),
   JSON.stringify({ petToggle: 'Control+Alt+Shift+F10', voiceToggle: 'control+t' })
 )

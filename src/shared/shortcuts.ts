@@ -7,7 +7,6 @@ export interface ShortcutStatus {
   registered: Record<keyof ShortcutConfig, boolean>
   error: string
   voiceEnabled: boolean
-  voiceError: string
 }
 export const DEFAULT_SHORTCUTS: ShortcutConfig = {
   petToggle: 'Control+Shift+Space',

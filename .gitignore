@@ -37,3 +37,5 @@ Thumbs.db
 speech-runtime/
 __pycache__/
 *.pyc
+build
+.vscode

@@ -14,8 +14,6 @@
     "test:speech:local": "node tests/run-local-speech.cjs",
     "test:pet": "node --test tests/pet.test.mjs",
     "test:pet:smoke": "node tests/run-pet-smoke.cjs",
-    "test:ptt": "node --test tests/ptt.test.mjs",
-    "test:ptt:native": "node tests/run-ptt-native.cjs",
     "test:chat": "node --test tests/chat.test.mjs",
     "test:memory:smoke": "node tests/run-memory-smoke.cjs",
     "test:context:smoke": "node tests/run-memory-smoke.cjs --context",
@@ -26,8 +24,8 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
-    "start": "electron-vite preview",
-    "dev": "electron-vite dev",
+    "start": "node scripts/run-electron-vite.cjs preview",
+    "dev": "node scripts/run-electron-vite.cjs dev",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "install-electron && electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
@@ -36,8 +34,7 @@
     "build:linux": "electron-vite build && electron-builder --linux"
   },
   "dependencies": {
-    "@electron-toolkit/utils": "^4.0.0",
-    "uiohook-napi": "1.5.5"
+    "@electron-toolkit/utils": "^4.0.0"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",

@@ -8,6 +8,7 @@ import Module, { createRequire } from 'node:module'
 import { EventEmitter } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
+import vm from 'node:vm'
 
 const nativeRequire = createRequire(import.meta.url)
 function loader(overrides = {}) {
@@ -36,6 +37,47 @@ function loader(overrides = {}) {
 }
 
 const { Appearance } = loader()('src/renderer/src/pet/Appearance.ts')
+
+test('Windows launch clears Node mode without disabling the Electron sandbox for dev or preview', () => {
+  for (const command of ['dev', 'preview']) {
+    const child = new EventEmitter()
+    const parentEnv = { ELECTRON_RUN_AS_NODE: '1' }
+    const exits = []
+    let launched
+    vm.runInNewContext(fs.readFileSync('scripts/run-electron-vite.cjs', 'utf8'), {
+      __dirname: path.resolve('scripts'),
+      console: { warn: () => undefined, log: () => undefined, error: () => undefined },
+      process: {
+        platform: 'win32',
+        execPath: process.execPath,
+        argv: ['node', 'wrapper', command],
+        env: parentEnv,
+        exit: (code) => exits.push(code)
+      },
+      require: (name) => {
+        if (name === 'node:os') return { release: () => '10.0.26200' }
+        if (name === 'node:child_process')
+          return {
+            spawn: (executable, args, options) => {
+              launched = { executable, args, options }
+              return child
+            }
+          }
+        return nativeRequire(name)
+      }
+    })
+    assert.equal(launched.executable, process.execPath)
+    assert.deepEqual(Array.from(launched.args), [
+      path.resolve('node_modules/electron-vite/bin/electron-vite.js'),
+      command
+    ])
+    assert.equal(launched.options.env.ELECTRON_RUN_AS_NODE, undefined)
+    assert.equal(launched.options.env.NO_SANDBOX, undefined)
+    assert.equal(parentEnv.ELECTRON_RUN_AS_NODE, '1')
+    child.emit('exit', null, 'SIGTERM')
+    assert.deepEqual(exits, [1])
+  }
+})
 
 test('Preload replays hover received before React subscribes, validates values and releases listeners', () => {
   const ipc = new EventEmitter()
@@ -622,26 +664,6 @@ async function windowFixture({ lock = true, register = true, browserFailure = fa
       this.destroyed = true
     }
   }
-  class Ptt {
-    setListening() {
-      return { error: '' }
-    }
-    getStatus() {
-      return { config: {} }
-    }
-    configure() {
-      return undefined
-    }
-    reset() {
-      return undefined
-    }
-    cancel() {
-      return undefined
-    }
-    dispose() {
-      this.disposed = true
-    }
-  }
   const handlers = new Map()
   const ipcMain = new EventEmitter()
   ipcMain.handle = (key, callback) => handlers.set(key, callback)
@@ -697,10 +719,7 @@ async function windowFixture({ lock = true, register = true, browserFailure = fa
       validateSettingsPatch: realSettings.validateSettingsPatch,
       saveSettings: (value) => saved.push(value)
     },
-    './chat': { createChatService: service },
-    './speech/service': { createSpeechService: service },
-    './speech/PushToTalk': { PushToTalk: Ptt },
-    './speech/ptt-settings': { loadPtt: () => ({}), savePtt: () => undefined }
+    './chat': { createChatService: service }
   })('src/main/index.ts')
   await ready
   return {

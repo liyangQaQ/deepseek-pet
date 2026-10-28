@@ -1,7 +1,6 @@
 import type { PetSettings } from '../shared/pet'
 import type { ChatConfig, ChatReply, ChatResult, ChatStatus } from '../shared/chat'
-import type { AudioClip, SpeechRecording, SpeechResult, SpeechScenario } from '../shared/speech'
-import type { PttConfig, PttEvent, PttStatus } from '../shared/push-to-talk'
+import type { SpeechRecording, SpeechResult } from '../shared/speech'
 import type { ChatPanelState, ChatPanelCommand } from '../shared/chat-panel'
 import type { ConversationSnapshot } from '../shared/conversations'
 import type { ContextStatus } from '../shared/context'
@@ -41,18 +40,8 @@ export interface PetAPI {
   onChatPanelState: (listener: (state: ChatPanelState) => void) => () => void
   onChatPanelCommand: (listener: (command: ChatPanelCommand) => void) => () => void
   onSettingsChanged: (listener: (settings: PetSettings) => void) => () => void
-  getPushToTalk: () => Promise<PttStatus>
-  configurePushToTalk: (config: PttConfig) => Promise<PttStatus>
-  onPushToTalk: (listener: (event: PttEvent) => void) => () => void
   transcribeLocalSpeech: (clip: SpeechRecording) => Promise<SpeechResult<string>>
   cancelLocalSpeech: () => Promise<void>
-  transcribeSpeech: (
-    clip: SpeechRecording,
-    scenario: SpeechScenario
-  ) => Promise<SpeechResult<string>>
-  synthesizeSpeech: (text: string, scenario: SpeechScenario) => Promise<SpeechResult<AudioClip>>
-  cancelSpeech: () => Promise<void>
-  sendSpeechDemoChat: (text: string) => Promise<ChatResult<ChatReply>>
   chatStatus: () => Promise<ChatResult<ChatStatus>>
   configureChat: (config: ChatConfig) => Promise<ChatResult<ChatStatus>>
   saveChatKey: (key: string) => Promise<ChatResult<ChatStatus>>

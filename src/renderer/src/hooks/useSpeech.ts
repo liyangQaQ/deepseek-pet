@@ -1,78 +1,49 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PetState } from '../../../shared/pet'
-import type { SpeechScenario } from '../../../shared/speech'
-import { MockAudioController } from '../audio/MockAudioController'
-import { IpcSpeechProvider } from '../audio/IpcSpeechProvider'
 import { SpeechSession } from '../audio/SpeechSession'
 import type { SpeechSnapshot } from '../audio/SpeechSession'
-import { HoldToTalk } from '../audio/HoldToTalk'
 import { MicrophoneAudioController } from '../audio/MicrophoneAudioController'
 import { LocalSpeechProvider } from '../audio/LocalSpeechProvider'
 
+// Input-only speech: recognition fills the draft; it never sends chat or speaks a reply.
 export function useSpeech(
-  sendChat: (text: string, signal: AbortSignal) => Promise<string | null>,
   setPetState: (state: PetState) => void,
-  blocked = false,
-  onTranscript?: (text: string) => void
+  blocked: boolean,
+  onTranscript: (text: string) => void
 ): {
   snapshot: SpeechSnapshot
   busy: boolean
   start: () => Promise<void>
   stopRecording: () => Promise<void>
   cancel: () => void
-  speak: (text: string) => Promise<void>
-  setScenario: (scenario: SpeechScenario) => void
 } {
   const [snapshot, setSnapshot] = useState<SpeechSnapshot>({
     phase: 'idle',
     transcript: '',
-    error: '',
-    scenario: 'normal'
+    error: ''
   })
-  const chatRef = useRef(sendChat)
-  const transcriptRef = useRef(onTranscript)
-  useEffect(() => {
-    transcriptRef.current = onTranscript
-  }, [onTranscript])
-  const inputOnly = !!onTranscript
   const blockedRef = useRef(blocked)
   useEffect(() => {
     blockedRef.current = blocked
   }, [blocked])
-  const holdRef = useRef<HoldToTalk | null>(null)
+  const transcriptRef = useRef(onTranscript)
+  useEffect(() => {
+    transcriptRef.current = onTranscript
+  }, [onTranscript])
+  const session = useRef<SpeechSession | null>(null)
   const startGeneration = useRef(0)
   useEffect(() => {
-    chatRef.current = sendChat
-  }, [sendChat])
-  const session = useRef<SpeechSession | null>(null)
-  useEffect(() => {
-    const current = inputOnly
-      ? new SpeechSession(
-          new MicrophoneAudioController(),
-          new LocalSpeechProvider(),
-          (text, signal) => chatRef.current(text, signal),
-          setSnapshot,
-          setPetState,
-          (text) => transcriptRef.current?.(text)
-        )
-      : new SpeechSession(
-          new MockAudioController(),
-          new IpcSpeechProvider(),
-          (text, signal) => chatRef.current(text, signal),
-          setSnapshot,
-          setPetState,
-          inputOnly ? (text) => transcriptRef.current?.(text) : undefined
-        )
+    const current = new SpeechSession(
+      new MicrophoneAudioController(),
+      new LocalSpeechProvider(),
+      setSnapshot,
+      setPetState,
+      (text) => transcriptRef.current(text)
+    )
     session.current = current
-    const hold = new HoldToTalk(current, () => blockedRef.current)
-    holdRef.current = hold
-    const unsubscribe = window.api.onPushToTalk((event) => {
-      void hold.handle(event)
-    })
     const command = window.api.onChatPanelCommand((value) => {
       if (value === 'cancel-voice') {
         ++startGeneration.current
-        hold.cancel()
         current.cancel()
         return
       }
@@ -84,7 +55,6 @@ export function useSpeech(
     const mode = window.api.onShortcutsChanged((status) => {
       if (!status.voiceEnabled) {
         ++startGeneration.current
-        hold.cancel()
         current.cancel()
       }
     })
@@ -93,12 +63,9 @@ export function useSpeech(
       mode()
       void window.api.cancelLocalSpeech().catch(() => {})
       command()
-      unsubscribe()
-      hold.cancel()
       current.cancel()
-      void window.api.cancelSpeech().catch(() => {})
     }
-  }, [setPetState, inputOnly])
+  }, [setPetState])
   return {
     snapshot,
     busy: !['idle', 'error'].includes(snapshot.phase),
@@ -122,14 +89,7 @@ export function useSpeech(
     cancel: () => {
       ++startGeneration.current
       void window.api.cancelLocalSpeech().catch(() => {})
-      holdRef.current?.cancel()
       session.current!.cancel()
-      void window.api.cancelSpeech().catch(() => {})
-    },
-    speak: (text) =>
-      session.current instanceof SpeechSession ? session.current.speak(text) : Promise.resolve(),
-    setScenario: (scenario) => {
-      if (session.current instanceof SpeechSession) session.current.setScenario(scenario)
     }
   }
 }

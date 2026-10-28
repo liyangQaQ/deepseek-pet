@@ -112,10 +112,4 @@ export class MicrophoneAudioController implements AudioController {
     }
     settle?.(null)
   }
-  play(): Promise<void> {
-    return Promise.reject(new SpeechError('UNAVAILABLE', '语音输入不自动朗读。'))
-  }
-  stopPlayback(): void {
-    /* Input-only capture has no playback resources. */
-  }
 }

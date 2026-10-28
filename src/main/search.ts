@@ -1,7 +1,7 @@
 import { net } from 'electron'
 import type { SearchEvidence, SearchSource } from '../shared/search'
 import { MAX_SEARCH_RESULTS, sourceUrl, validSearchQuery } from '../shared/search'
-import { ChatError } from './deepseek'
+import { ChatError } from './errors'
 
 // Standalone official API, not a claim that Chat Completions browses automatically.
 export async function searchWeb(

@@ -1,18 +1,14 @@
 import { app, safeStorage } from 'electron'
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, unlinkSync } from 'fs'
 import { join } from 'path'
 import { DEFAULT_CHAT_CONFIG } from '../shared/chat'
 import type { ChatConfig, ChatStatus } from '../shared/chat'
-import { ChatError, validateChatConfig } from './deepseek'
+import { validateChatConfig } from './deepseek'
+import { ChatError } from './errors'
+import { atomicWrite } from './storage'
 
 function file(name: string): string {
   return join(app.getPath('userData'), name)
-}
-
-export function atomicWrite(name: string, data: string | Buffer): void {
-  mkdirSync(app.getPath('userData'), { recursive: true })
-  writeFileSync(file(`${name}.tmp`), data, { mode: 0o600, flush: true })
-  renameSync(file(`${name}.tmp`), file(name))
 }
 
 export function loadChatConfig(): ChatConfig {
