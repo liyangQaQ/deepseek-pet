@@ -1,10 +1,14 @@
 {
   "name": "deepseek-pet",
   "version": "1.0.0",
-  "description": "An Electron application with React and TypeScript",
+  "description": "Windows AI desktop pet with Electron, React, TypeScript, long-term memory, and offline faster-whisper speech input",
   "main": "./out/main/index.js",
-  "author": "example.com",
-  "homepage": "https://electron-vite.org",
+  "author": "liyangQaQ",
+  "homepage": "https://github.com/liyangQaQ/deepseek-pet",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/liyangQaQ/deepseek-pet.git"
+  },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "check": "npm run lint -- --no-cache --max-warnings 0 && npm test && npm run build",
